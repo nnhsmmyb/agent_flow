@@ -2,8 +2,17 @@
 
 # agent_flow
 
-An **experimental sample** for orchestrating AI agents in stages — with task order, review gates, and file constraints designed by humans.  
+An **experimental sample** for designing workflows upfront and running them reproducibly.
+
+When AI owns both design and execution, each run drifts. **Design** with agent orchestration — explore interactively, then fix task order, review gates, and file constraints in `main.py` and `instructions/`. **Execute** with agent_flow — mechanical checks at each stage, the same path every time.
+
 The example agent runner uses [codex exec](https://developers.openai.com/codex/noninteractive) ([Codex](https://github.com/openai/codex) non-interactive mode; `run_codex.py` launches it). Swap in another agent via `run_agent.ask_agent()`.
+
+## vs orchestration frameworks
+
+Agent orchestration centers on always-on assistants, channel integrations, skills/tools, and multi-agent coordination — spawning sub-agents and coordinating dynamically at runtime.
+
+agent_flow is the opposite — an execution engine for pre-designed flows. No coordination layer or tool stack. Exploration belongs to orchestration; repeatable pipelines belong to agent_flow.
 
 ## Run
 
