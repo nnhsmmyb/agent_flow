@@ -124,6 +124,11 @@ class ValidatedTaskRunner:
     def _log(self, task_id, message):
         print(f"[task:{task_id}] {message}", flush=True)
 
+    def _deliverables_label(self, editable_files):
+        if not editable_files:
+            return ""
+        return f" deliverables: {', '.join(editable_files)}"
+
     def execute_task(self, task_id, editable_files=None, return_status=None):
         if not isinstance(task_id, str) or task_id == "":
             raise ValueError("task_id must be a non-empty string")
@@ -241,7 +246,10 @@ class ValidatedTaskRunner:
                     break
 
             if skip_review:
-                self._log(task_id, "task finished (review skipped)")
+                self._log(
+                    task_id,
+                    f"task finished (review skipped){self._deliverables_label(editable_files)}",
+                )
                 self._log(task_id, "===============================")
                 return task_status_value
 
@@ -304,7 +312,10 @@ class ValidatedTaskRunner:
                     break
 
             if review_data["result"] == "OK":
-                self._log(task_id, "task finished")
+                self._log(
+                    task_id,
+                    f"task finished{self._deliverables_label(editable_files)}",
+                )
                 self._log(task_id, "===============================")
                 return task_status_value
             else:
