@@ -1,6 +1,7 @@
 import hashlib
 import json
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 from app_config import AppConfig
@@ -63,6 +64,7 @@ class Snapshot:
 
 class ValidatedTaskRunner:
     def __init__(self, config: AppConfig):
+        self.root_dir = config.root_dir
         self.work_dir = config.work_dir
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.instructions_dir = config.instructions_dir
@@ -70,6 +72,13 @@ class ValidatedTaskRunner:
         self.agent_timeout_sec = config.agent_timeout_sec
         self.system_validation_max_failures = config.system_validation_max_failures
         self.review_ng_max = config.review_ng_max
+        self.trash_dir = config.trash_dir
+        self.trash_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        self.trash_run_dir = self.trash_dir / stamp
+        self.trash_run_dir.mkdir(parents=True, exist_ok=True)
+        rel = self.trash_run_dir.relative_to(self.root_dir)
+        print(f"[runner] trash run dir: {rel}", flush=True)
         self.snapshot_dir = self.work_dir.parent / (self.work_dir.name + "_snapshot")
         self.snapshot = Snapshot(self.work_dir, self.snapshot_dir)
         self.agent_log_file.parent.mkdir(parents=True, exist_ok=True)
@@ -161,7 +170,47 @@ class ValidatedTaskRunner:
             return ""
         return f" deliverables: {', '.join(editable_files)}"
 
-    def execute_task(self, task_id, editable_files=None, return_status=None):
+    def _backup_file_to_trash(self, src: Path) -> None:
+        if not src.is_file():
+            return
+        dest_dir = self.trash_run_dir / "agent_out"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = dest_dir / src.name
+        if dest.exists():
+            stem = src.stem
+            suffix = src.suffix
+            index = 1
+            while dest.exists():
+                dest = dest_dir / f"{stem}-{index}{suffix}"
+                index += 1
+        shutil.move(str(src), str(dest))
+
+    def _validate_work_relative_path(self, item: str, *, label: str) -> Path:
+        if not isinstance(item, str) or item == "":
+            raise ValueError(f"{label} entries must be non-empty strings")
+        item_path = Path(item)
+        if item_path.is_absolute():
+            raise ValueError(f"{label} must be relative paths, not absolute: {item}")
+        item_path = (self.work_dir / item_path).resolve()
+        if self.work_dir not in item_path.parents:
+            raise ValueError(f"{label} must be under WORK_DIR: {item}")
+        return item_path
+
+    def _renew_work_files(self, task_id: str, renew_files: list[str]) -> None:
+        if not renew_files:
+            return
+
+        renewed: list[str] = []
+        for item in renew_files:
+            path = self.work_dir / item
+            if not path.is_file():
+                continue
+            self._backup_file_to_trash(path)
+            renewed.append(item)
+        if renewed:
+            self._log(task_id, f"renewed: {', '.join(sorted(renewed))}")
+
+    def execute_task(self, task_id, editable_files=None, renew_files=None, return_status=None):
         if not isinstance(task_id, str) or task_id == "":
             raise ValueError("task_id must be a non-empty string")
         self._log(task_id, "task started")
@@ -171,26 +220,29 @@ class ValidatedTaskRunner:
             raise ValueError(f"work instruction not found: {work_instruction_path}")
 
         review_instruction_path = self.instructions_dir / f"{task_id}R.md"
+        if renew_files is None:
+            renew_files = []
+        if not isinstance(renew_files, list):
+            raise ValueError("renew_files must be a list")
+
         if editable_files is None:
-            skip_review = True
             editable_files = []
-        else:
-            skip_review = False
-            if not review_instruction_path.is_file():
-                raise ValueError(f"review instruction not found: {review_instruction_path}")
         if not isinstance(editable_files, list):
             raise ValueError("editable_files must be a list")
 
+        for item in renew_files:
+            self._validate_work_relative_path(item, label="renew_files")
+
+        self._renew_work_files(task_id, renew_files)
+        editable_files = list(dict.fromkeys(editable_files + renew_files))
+
+        skip_review = not editable_files
+        if not skip_review and not review_instruction_path.is_file():
+            raise ValueError(f"review instruction not found: {review_instruction_path}")
+
         editable_set = set()
         for item in editable_files:
-            if not isinstance(item, str) or item == "":
-                raise ValueError("editable_files entries must be non-empty strings")
-            item_path = Path(item)
-            if item_path.is_absolute():
-                raise ValueError(f"editable_files must be relative paths, not absolute: {item}")
-            item_path = (self.work_dir / item_path).resolve()
-            if self.work_dir not in item_path.parents:
-                raise ValueError(f"editable_files must be under WORK_DIR: {item}")
+            item_path = self._validate_work_relative_path(item, label="editable_files")
             editable_set.add(item_path.as_posix())
 
         status_set = None

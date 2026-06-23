@@ -13,6 +13,7 @@ INSTRUCTIONS_DIR = "instructions"
 INPUT_DIR = "input/inbox"
 AGENT_LOG_FILE = "logs/agent_stdout.log"
 AGENT_TIMEOUT_SEC = None  # Per-agent-call timeout in seconds. None means no limit.
+TRASH_DIR = "trash"
 
 
 def main():
@@ -22,6 +23,7 @@ def main():
         work_dir=as_relative_path(root_dir, WORK_DIR),
         instructions_dir=as_relative_path(root_dir, INSTRUCTIONS_DIR),
         agent_log_file=as_relative_path(root_dir, AGENT_LOG_FILE),
+        trash_dir=as_relative_path(root_dir, TRASH_DIR),
         agent_timeout_sec=as_optional_timeout_sec(AGENT_TIMEOUT_SEC),
         system_validation_max_failures=as_positive_int(SYSTEM_VALIDATION_MAX_FAILURES_PER_TASK),
         review_ng_max=as_positive_int(REVIEW_NG_MAX_PER_TASK),
