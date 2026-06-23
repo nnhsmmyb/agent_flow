@@ -12,17 +12,8 @@
 
 1. `incident_context.md` を読む。
 2. `## 既知の事実` から時系列イベントを抽出する。
-3. 以下の形式で `timeline.md` を作成する。
-
-```markdown
-# timeline
-
-| 時刻 | イベント | 根拠 |
-|------|----------|------|
-| ... | ... | incident_context の該当記述 |
-```
-
-4. 推測・解釈は書かない。事実の並べ替えのみ。
+3. `../instructions/format.timeline.md` を読み、出力形式を把握する。
+4. 手順2の内容を根拠に、`format.timeline.md` に従い `timeline.md` を作成する。
 5. 変更してよいのは `timeline.md` のみ。
 
 ## 停止条件

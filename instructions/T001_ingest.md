@@ -13,30 +13,11 @@
 
 1. `../input/inbox/` 内のファイルをすべて読む（読み取りのみ。inbox 内のファイルは変更・削除しない）。
 2. 既存の `incident_context.md` は参照しない。
-3. 以下の構成で `incident_context.md` を新規作成（または上書き）する。
-
-```markdown
-# incident_context
-
-## メタ情報
-- 最終更新: {ISO8601}
-- 対象サービス: {サービス名}
-- 入力ファイル数: {処理したファイル数}
-
-## 既知の事実
-（タイムスタンプ付きで列挙。推測は書かない）
-
-## 影響範囲
-（確認できた事実のみ）
-
-## 未確認事項
-（入力からは判断できないこと）
-```
-
-4. 変更してよいのは `incident_context.md` のみ。
+3. `../instructions/format.incident_context.md` を読み、出力形式を把握する。
+4. 手順1の内容を根拠に、`format.incident_context.md` に従い `incident_context.md` を新規作成（または上書き）する。
+5. 変更してよいのは `incident_context.md` のみ。
 
 ## 停止条件
 
 - `../input/inbox/` にファイルが1件もない → `abort.txt` に理由を書いて終了。
 - ファイルが読めない、または内容から事実を抽出できない → `abort.txt` に理由を書いて終了。
-
