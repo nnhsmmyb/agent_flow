@@ -9,6 +9,7 @@ from run_agent import ask_agent
 FIXED_INSTRUCTIONS_DIR = Path(__file__).resolve().parent / "fixed_instructions"
 AGENT_PROMPT_TEMPLATE_PATH = FIXED_INSTRUCTIONS_DIR / "agent_prompt.md"
 COMMON_OUTPUT_PATH = FIXED_INSTRUCTIONS_DIR / "common_output.md"
+REVIEW_OUTPUT_FILE = "review.json"
 
 
 class Snapshot:
@@ -82,13 +83,33 @@ class ValidatedTaskRunner:
             if path.exists():
                 path.unlink()
 
-    def _build_agent_prompt(self, instruction_path: Path, retry_message: str | None = None) -> str:
+    def _relative_paths_from_editable_set(self, editable_set: set[str]) -> list[str]:
+        work_dir = self.work_dir.resolve()
+        return sorted(
+            Path(path).relative_to(work_dir).as_posix()
+            for path in editable_set
+        )
+
+    def _format_editable_files_for_prompt(self, paths: list[str]) -> str:
+        if not paths:
+            return "(none)"
+        return ", ".join(paths)
+
+    def _build_agent_prompt(
+        self,
+        instruction_path: Path,
+        task_id: str,
+        editable_paths: list[str],
+        retry_message: str | None = None,
+    ) -> str:
         if not AGENT_PROMPT_TEMPLATE_PATH.is_file():
             raise RuntimeError(f"agent prompt template not found: {AGENT_PROMPT_TEMPLATE_PATH}")
         if not COMMON_OUTPUT_PATH.is_file():
             raise RuntimeError(f"common output rules not found: {COMMON_OUTPUT_PATH}")
 
         prompt = AGENT_PROMPT_TEMPLATE_PATH.read_text(encoding="utf-8").strip().format(
+            task_id=task_id,
+            editable_files=self._format_editable_files_for_prompt(editable_paths),
             common_output_path=COMMON_OUTPUT_PATH.resolve().as_posix(),
             instruction_path=instruction_path.resolve().as_posix(),
         )
@@ -101,8 +122,19 @@ class ValidatedTaskRunner:
             prompt = f"{retry_section}\n\n{prompt}"
         return prompt
 
-    def _run_agent(self, instruction_path: Path, retry_message: str | None = None):
-        prompt = self._build_agent_prompt(instruction_path, retry_message)
+    def _run_agent(
+        self,
+        instruction_path: Path,
+        task_id: str,
+        editable_paths: list[str],
+        retry_message: str | None = None,
+    ):
+        prompt = self._build_agent_prompt(
+            instruction_path,
+            task_id,
+            editable_paths,
+            retry_message,
+        )
         result = ask_agent(
             self.work_dir,
             prompt,
@@ -185,7 +217,12 @@ class ValidatedTaskRunner:
             # Work phase: run agent and validate file changes until system checks pass.
             while True:
                 self._log(task_id, "work started")
-                self._run_agent(work_instruction_path, retry_message)
+                self._run_agent(
+                    work_instruction_path,
+                    task_id,
+                    self._relative_paths_from_editable_set(editable_set),
+                    retry_message,
+                )
                 self._log(task_id, "work finished")
 
                 abort_path = self.work_dir / "abort.txt"
@@ -258,7 +295,12 @@ class ValidatedTaskRunner:
             # Review phase: run review agent and validate review.json until system checks pass.
             while True:
                 self._log(task_id, "review started")
-                self._run_agent(review_instruction_path, retry_message)
+                self._run_agent(
+                    review_instruction_path,
+                    task_id,
+                    [REVIEW_OUTPUT_FILE],
+                    retry_message,
+                )
                 self._log(task_id, "review finished")
 
                 changed_paths = self.snapshot.diff()
