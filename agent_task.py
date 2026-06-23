@@ -230,10 +230,6 @@ class ValidatedTaskRunner:
         if not isinstance(editable_files, list):
             raise ValueError("editable_files must be a list")
 
-        for item in renew_files:
-            self._validate_work_relative_path(item, label="renew_files")
-
-        self._renew_work_files(task_id, renew_files)
         editable_files = list(dict.fromkeys(editable_files + renew_files))
 
         skip_review = not editable_files
@@ -244,6 +240,8 @@ class ValidatedTaskRunner:
         for item in editable_files:
             item_path = self._validate_work_relative_path(item, label="editable_files")
             editable_set.add(item_path.as_posix())
+
+        self._renew_work_files(task_id, renew_files)
 
         status_set = None
         if return_status is not None:
