@@ -6,5 +6,7 @@ agent_out/
 agent_out_snapshot/
 logs/
 
+agent_debug/
+
 .env
 .env.*

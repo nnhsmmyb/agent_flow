@@ -152,7 +152,7 @@ class ValidatedTaskRunner:
             if item_path.is_absolute():
                 raise ValueError(f"editable_files must be relative paths, not absolute: {item}")
             item_path = (self.work_dir / item_path).resolve()
-            if self.work_dir not in item_path.parents and item_path != self.work_dir:
+            if self.work_dir not in item_path.parents:
                 raise ValueError(f"editable_files must be under WORK_DIR: {item}")
             editable_set.add(item_path.as_posix())
 
